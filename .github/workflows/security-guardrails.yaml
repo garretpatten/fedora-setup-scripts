@@ -1,4 +1,4 @@
-name: 'Security Guardrails'
+name: "Security Guardrails"
 
 on: pull_request
 
@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   scans:
-    name: 'Scans'
+    name: "Scans"
     # yamllint disable-line rule:line-length
     uses: garretpatten/security-guardrails/.github/workflows/security-guardrails.yaml@v1
     with:

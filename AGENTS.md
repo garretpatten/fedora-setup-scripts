@@ -54,27 +54,44 @@ If a dotfiles change is needed:
 
 ## Before you finish
 
-**Do not consider shell or workflow work complete until ShellCheck passes the same way CI does.**
+**Do not push until the linters that cover the files you changed pass the way CI runs
+them.** The quality-checks workflow lints only the files a PR changes, so a clean
+`master` proves nothing about a new commit — CI runs on push and a red PR is the
+symptom of a skipped local gate.
 
-From the repository root:
+Run from the repository root (all of these are what CI runs; install any missing tool
+rather than skipping it):
+
+| CI job       | Changed files                                     | Local check                                                                     |
+| ------------ | ------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ShellCheck   | `*.sh` `*.bash` `*.zsh` `*.bats`, `tests/stubs/*` | `./scripts/check-shellcheck.sh` (diff vs `origin/master`, uses `.shellcheckrc`) |
+| shfmt        | `*.sh` `*.bash`                                   | `shfmt -d <files>` — fix with `shfmt -w <files>`                                |
+| EditorConfig | everything (except ignores)                       | `ec <files>`                                                                    |
+| Prettier     | `*.md` `*.json` `*.yaml` `*.yml`                  | `npx prettier --check <files>`                                                  |
+| Markdownlint | `*.md`                                            | `npx markdownlint-cli2 <files>`                                                 |
+| Yamllint     | `*.yaml` `*.yml`                                  | `yamllint <files>`                                                              |
+| actionlint   | `.github/workflows/*`                             | `actionlint`                                                                    |
+| typos        | prose files (`*.md` and similar)                  | `typos <files>`                                                                 |
+| jq           | `*.json`                                          | `jq empty <file>`                                                               |
+
+Key points:
+
+- **shfmt reads the root `.editorconfig`** (`indent_style = space`, `indent_size = 4`
+  for `*.sh`/`*.bash`/`*.bats`), so it enforces the repo's 4-space shell style instead
+  of its tab default — same convention as `ubuntu-setup-scripts`, `arch-setup-scripts`,
+  and `debian-setup-scripts`. Run `shfmt -d` with the repo checked out as a whole so the
+  `.editorconfig` is picked up; never hand-fix shfmt findings, run `shfmt -w`.
+- Prettier must be run on explicit file paths (or with `--check <files>`); it has no
+  parser for shell files and errors out if pointed at them directly.
+- Missing tools: `shfmt`/`actionlint` via `go install` or their release tarballs,
+  `ec` and `typos` from their GitHub release tarballs.
+
+To lint the full shell tree at once:
 
 ```bash
-chmod +x scripts/check-shellcheck.sh
+find src scripts tests -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.bats' \) \
+  -print0 | xargs -0 shfmt -d
 ./scripts/check-shellcheck.sh
-```
-
-That runs `shellcheck -x` on **changed** `*.sh` / `*.bash` / `*.zsh` / `*.bats` files (plus `tests/stubs/*`) vs `origin/master`
-(matching [quality-checks](https://github.com/garretpatten/quality-checks)). Uses
-`.shellcheckrc` (`external-sources=true`, `source-path=SCRIPTDIR`).
-
-To lint all setup scripts and the unit tests locally:
-
-```bash
-shellcheck -x src/scripts/**/*.sh
-# or
-find src/scripts -name '*.sh' -print0 | xargs -0 shellcheck -x
-find tests -type f \( -name '*.bats' -o -name '*.bash' -o -name '*.sh' \
-  -o -path 'tests/stubs/*' \) -print0 | xargs -0 shellcheck -x
 ```
 
 ### ShellCheck conventions
@@ -89,15 +106,16 @@ find tests -type f \( -name '*.bats' -o -name '*.bash' -o -name '*.sh' \
 
 ### Other CI linters
 
-`.github/workflows/quality-checks.yaml` also runs Prettier, markdownlint, and yamllint on
-pull requests. Prettier and markdownlint are installed via `npm ci`; yamllint is a Python
-tool. Run the relevant tools when you touch those file types:
+CI runs Prettier, markdownlint-cli2 (`QC_MARKDOWNLINT_VERSION`), yamllint, EditorConfig,
+typos, actionlint, and jq on the files a PR changes — see the table above for local
+equivalents. Run them whenever you touch those file types:
 
 ```bash
-npm ci
-npx prettier --check .
-npx markdownlint --ignore node_modules '**/*.md'
-yamllint .
+npm ci  # installs the local Prettier + markdownlint-cli2
+npx prettier --check $(git diff --name-only origin/master)
+npx markdownlint-cli2 "**/*.md" "!node_modules/**" "!src/dotfiles/**"
+yamllint $(git ls-files '*.yaml' '*.yml')  # never run yamllint on "." — it scans node_modules
+actionlint
 ```
 
 ### Unit tests
