@@ -23,7 +23,6 @@ is_desktop() {
 PACKAGES=()
 REPO_PIDS=()
 ASYNC_PIDS=()
-RPM_PIDS=()
 
 REPO_SCRIPTS=(
     repos/setup.sh
@@ -38,8 +37,6 @@ ASYNC_SCRIPTS=(
     dev/ruby-gems.sh
     dev/vue-cli.sh
     dev/language-servers.sh
-    dev/go.sh
-    shell/ghostty.sh
     shell/meslo-nerd-font.sh
     shell/oh-my-posh.sh
     apps/hacking-repos.sh
@@ -77,7 +74,8 @@ fi
 
 echo "==> Setting up RPM repositories..."
 for script in "${REPO_SCRIPTS[@]}"; do
-    REPO_PIDS+=("$(parallel_run_best_effort "$DIR/$script")")
+    parallel_run_best_effort "$DIR/$script"
+    REPO_PIDS+=($!)
 done
 parallel_wait_pids_best_effort "repository setup" "${REPO_PIDS[@]}"
 
@@ -125,17 +123,22 @@ run_script "$DIR/dev/git-credential-libsecret.sh"
 
 echo "==> Initializing asynchronous downloads..."
 for script in "${ASYNC_SCRIPTS[@]}"; do
-    ASYNC_PIDS+=("$(parallel_run_best_effort "$DIR/$script")")
+    parallel_run_best_effort "$DIR/$script"
+    ASYNC_PIDS+=($!)
 done
 parallel_wait_pids_best_effort "asynchronous tasks" "${ASYNC_PIDS[@]}"
 echo "==> Asynchronous tasks completed."
 
+# Go and Ghostty install through dnf; keep them out of the async phase so only
+# one dnf user runs at a time (concurrent dnf hard-fails on its lock).
+run_script "$DIR/dev/go.sh"
+run_script "$DIR/shell/ghostty.sh"
+
 if is_desktop; then
     echo "==> Installing RPM packages..."
     for script in "${RPM_SCRIPTS[@]}"; do
-        RPM_PIDS+=("$(parallel_run_best_effort "$DIR/$script")")
+        run_script "$DIR/$script"
     done
-    parallel_wait_pids_best_effort "RPM package install" "${RPM_PIDS[@]}"
 fi
 
 run_script "$DIR/apps/pass-cli.sh"

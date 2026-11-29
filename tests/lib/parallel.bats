@@ -23,10 +23,10 @@ run_with_parallel() {
     assert_success
 }
 
-@test "parallel_run_best_effort runs the script in the background and prints its pid" {
+@test "parallel_run_best_effort runs the script in the background and sets \$!" {
     run_with_parallel '
-        parallel_run_best_effort "$FIXTURES_DIR/record-args.sh" >"$SANDBOX/pid"
-        pid="$(cat "$SANDBOX/pid")"
+        parallel_run_best_effort "$FIXTURES_DIR/record-args.sh"
+        pid=$!
         [[ "$pid" =~ ^[0-9]+$ ]] || exit 9
         wait "$pid"'
     assert_success
@@ -36,16 +36,16 @@ run_with_parallel() {
 @test "parallel_run_best_effort hides the script's failure" {
     run_with_parallel '
         export FIXTURE_EXIT=4
-        parallel_run_best_effort "$FIXTURES_DIR/record-args.sh" >"$SANDBOX/pid"
-        wait "$(cat "$SANDBOX/pid")"'
+        parallel_run_best_effort "$FIXTURES_DIR/record-args.sh"
+        wait "$!"'
     assert_success
 }
 
 @test "parallel_run_best_effort creates TEMP_DIR" {
     export TEMP_DIR="$SANDBOX/parallel-tmp"
     run_with_parallel '
-        parallel_run_best_effort "$FIXTURES_DIR/record-args.sh" >"$SANDBOX/pid"
-        wait "$(cat "$SANDBOX/pid")"'
+        parallel_run_best_effort "$FIXTURES_DIR/record-args.sh"
+        wait "$!"'
     assert_success
     assert_dir_exists "$SANDBOX/parallel-tmp"
 }
