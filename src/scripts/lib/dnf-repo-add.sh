@@ -88,30 +88,30 @@ setup_repo_from_manifest_line() {
     shift
 
     case "$kind" in
-        docker)
-            setup_docker_repo
-            ;;
-        brave)
-            setup_brave_repo
-            ;;
-        nodesource)
-            setup_nodesource_repo "$1"
-            ;;
-        copr)
-            setup_copr_repo "$1"
-            ;;
-        rpmfusion-free)
-            setup_rpmfusion_free_repo
-            ;;
-        rpm-key)
-            local key_url="$1"
-            local key_id="$2"
-            import_rpm_key_if_missing "$key_url" "$key_id"
-            ;;
-        repo-url)
-            local repo_url="$1"
-            local repo_file="$2"
-            install_repo_file_from_url "$repo_url" "$repo_file"
-            ;;
+    docker)
+        setup_docker_repo
+        ;;
+    brave)
+        setup_brave_repo
+        ;;
+    nodesource)
+        setup_nodesource_repo "$1"
+        ;;
+    copr)
+        setup_copr_repo "$1"
+        ;;
+    rpmfusion-free)
+        setup_rpmfusion_free_repo
+        ;;
+    rpm-key)
+        local key_url="$1"
+        local key_id="$2"
+        import_rpm_key_if_missing "$key_url" "$key_id"
+        ;;
+    repo-url)
+        local repo_url="$1"
+        local repo_file="$2"
+        install_repo_file_from_url "$repo_url" "$repo_file"
+        ;;
     esac
 }

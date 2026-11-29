@@ -23,8 +23,8 @@ protonvpn_repo_installed=0
 for proton_url in "${protonvpn_repo_urls[@]}"; do
     [[ -z "$proton_url" ]] && continue
     rm -f "$protonvpn_release_rpm" 2>/dev/null || true
-    if curl -fsSL --connect-timeout 30 --max-time 120 "$proton_url" -o "$protonvpn_release_rpm" 2>/dev/null \
-        && [[ -s "$protonvpn_release_rpm" ]]; then
+    if curl -fsSL --connect-timeout 30 --max-time 120 "$proton_url" -o "$protonvpn_release_rpm" 2>/dev/null &&
+        [[ -s "$protonvpn_release_rpm" ]]; then
         sudo rpm -Uvh "$protonvpn_release_rpm" || sudo rpm -ivh "$protonvpn_release_rpm" || true
         protonvpn_repo_installed=1
         sudo dnf makecache -y || true

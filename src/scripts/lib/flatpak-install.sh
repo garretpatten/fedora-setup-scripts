@@ -21,7 +21,7 @@ install_flatpaks_from_file() {
         [[ "$line" =~ ^[[:space:]]*# ]] && continue
         [[ -z "${line// /}" ]] && continue
 
-        read -r app_id _ <<< "$line"
+        read -r app_id _ <<<"$line"
         install_flatpak_if_missing "$app_id"
-    done < "$flatpaks_file"
+    done <"$flatpaks_file"
 }

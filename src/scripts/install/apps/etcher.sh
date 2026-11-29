@@ -7,7 +7,7 @@ etcher_path="$etcher_dir/balenaEtcher.AppImage"
 mkdir -p "$etcher_dir"
 sudo dnf install -y fuse-libs squashfuse || true
 
-etcher_url=$(curl -fsSL https://api.github.com/repos/balena-io/etcher/releases/latest 2>/dev/null | \
+etcher_url=$(curl -fsSL https://api.github.com/repos/balena-io/etcher/releases/latest 2>/dev/null |
     grep '"browser_download_url"' | grep -E 'x86_64\.AppImage|x64\.AppImage' | head -1 | cut -d '"' -f 4)
 
 # Etcher v2 dropped the Linux AppImage; fall back to the last release that shipped one.
