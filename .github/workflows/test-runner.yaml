@@ -11,9 +11,62 @@ on:
 permissions:
   contents: read
 
+# Rapid pushes to the same ref cancel the superseded run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    name: "Detect changed areas"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Checkout repository
+        # actions/checkout v7.0.1
+        # yamllint disable-line rule:line-length
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          # Full history so the diff base is present for push and pull_request.
+          fetch-depth: 0
+
+      - name: Decide whether the test jobs need to run
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base="$(git merge-base "origin/$BASE_REF" HEAD 2>/dev/null || true)"
+          elif git rev-parse --verify -q HEAD^ >/dev/null 2>&1; then
+            base="HEAD^"
+          fi
+          if [[ -z "$base" ]]; then
+            # Unknown base: run everything rather than skip.
+            echo "code=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pattern='^(src|tests|scripts)/|^\.github/(workflows|actions)/'
+          if git diff --name-only "$base" HEAD | grep -qE "$pattern"; then
+            echo "code=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "code=false" >>"$GITHUB_OUTPUT"
+          fi
+
   unit-tests:
     name: "Unit tests (bats)"
+    needs: changes
+    # The gating if: is fail-open: when the detect job itself fails, the test
+    # jobs still run. Skipped jobs report "skipped", which counts as success
+    # for required status checks, so docs-only changes stay mergeable.
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -53,21 +106,18 @@ jobs:
 
   test-cli:
     name: "CLI-only install"
+    needs: changes
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
       image: fedora:latest
 
     steps:
-      - name: Install prerequisites for CI
-        run: |
-          set -eo pipefail
-          dnf -y upgrade --refresh
-          dnf -y install \
-            gcc make openssl shadow-utils systemd systemd-pam \
-            git curl wget ca-certificates sudo gnupg2 procps-ng \
-            findutils unzip which xz file pkgconf-pkg-config \
-            dnf-plugins-core python3 python3-pip python3-devel
+      - name: Install git for checkout
+        # The fedora container has no git; bootstrap just enough for
+        # actions/checkout, then the shared composite action installs the rest.
+        run: dnf -y install git ca-certificates
 
       - name: Checkout repository
         # actions/checkout v7.0.1
@@ -76,10 +126,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Make scripts executable
-        run: |
-          find src/scripts -name '*.sh' -exec chmod +x {} +
-          find scripts -name '*.sh' -exec chmod +x {} +
+      - name: Install CI prerequisites
+        uses: ./.github/actions/fedora-ci-prerequisites
 
       - name: Run CLI-only install
         run: |
@@ -91,21 +139,18 @@ jobs:
 
   test-config:
     name: "Configuration run"
+    needs: changes
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container:
       image: fedora:latest
 
     steps:
-      - name: Install prerequisites for CI
-        run: |
-          set -eo pipefail
-          dnf -y upgrade --refresh
-          dnf -y install \
-            gcc make openssl shadow-utils systemd systemd-pam \
-            git curl wget ca-certificates sudo gnupg2 procps-ng \
-            findutils unzip which xz file pkgconf-pkg-config \
-            dnf-plugins-core python3 python3-pip python3-devel
+      - name: Install git for checkout
+        # The fedora container has no git; bootstrap just enough for
+        # actions/checkout, then the shared composite action installs the rest.
+        run: dnf -y install git ca-certificates
 
       - name: Checkout repository
         # actions/checkout v7.0.1
@@ -114,10 +159,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Make scripts executable
-        run: |
-          find src/scripts -name '*.sh' -exec chmod +x {} +
-          find scripts -name '*.sh' -exec chmod +x {} +
+      - name: Install CI prerequisites
+        uses: ./.github/actions/fedora-ci-prerequisites
 
       - name: Run configuration
         run: |
@@ -127,61 +170,20 @@ jobs:
       - name: Validate config-only outcomes
         run: ./scripts/validate-config-only.sh
 
-  test-full:
-    name: "Full install"
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    container:
-      image: fedora:latest
-
-    steps:
-      - name: Install prerequisites for CI
-        run: |
-          set -eo pipefail
-          dnf -y upgrade --refresh
-          dnf -y install \
-            gcc make openssl shadow-utils systemd systemd-pam \
-            git curl wget ca-certificates sudo gnupg2 procps-ng \
-            findutils unzip which xz file pkgconf-pkg-config \
-            dnf-plugins-core python3 python3-pip python3-devel
-
-      - name: Checkout repository
-        # actions/checkout v7.0.1
-        # yamllint disable-line rule:line-length
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          submodules: recursive
-
-      - name: Make scripts executable
-        run: |
-          find src/scripts -name '*.sh' -exec chmod +x {} +
-          find scripts -name '*.sh' -exec chmod +x {} +
-
-      - name: Run full install
-        run: |
-          cd src/scripts
-          bash run-install.sh all
-
-      - name: Validate full installs
-        run: ./scripts/validate-installs.sh
-
   test-master:
     name: "Master (install + config)"
+    needs: changes
+    if: ${{ always() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
       image: fedora:latest
 
     steps:
-      - name: Install prerequisites for CI
-        run: |
-          set -eo pipefail
-          dnf -y upgrade --refresh
-          dnf -y install \
-            gcc make openssl shadow-utils systemd systemd-pam \
-            git curl wget ca-certificates sudo gnupg2 procps-ng \
-            findutils unzip which xz file pkgconf-pkg-config \
-            dnf-plugins-core python3 python3-pip python3-devel
+      - name: Install git for checkout
+        # The fedora container has no git; bootstrap just enough for
+        # actions/checkout, then the shared composite action installs the rest.
+        run: dnf -y install git ca-certificates
 
       - name: Checkout repository
         # actions/checkout v7.0.1
@@ -190,10 +192,8 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Make scripts executable
-        run: |
-          find src/scripts -name '*.sh' -exec chmod +x {} +
-          find scripts -name '*.sh' -exec chmod +x {} +
+      - name: Install CI prerequisites
+        uses: ./.github/actions/fedora-ci-prerequisites
 
       - name: Run setup scripts
         run: |

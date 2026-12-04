@@ -1,0 +1,25 @@
+---
+name: "Fedora CI prerequisites"
+description: >-
+  Upgrade the fedora:latest container and install the packages the setup
+  scripts need, then make every repository script executable. Shared by the
+  container jobs in .github/workflows/test-runner.yaml.
+runs:
+  using: composite
+  steps:
+    - name: Install prerequisites for CI
+      shell: bash
+      run: |
+        set -eo pipefail
+        dnf -y upgrade --refresh
+        dnf -y install \
+          gcc make openssl shadow-utils systemd systemd-pam \
+          git curl wget ca-certificates sudo gnupg2 procps-ng \
+          findutils unzip which xz file pkgconf-pkg-config \
+          dnf-plugins-core python3 python3-pip python3-devel
+
+    - name: Make scripts executable
+      shell: bash
+      run: |
+        find src/scripts -name '*.sh' -exec chmod +x {} +
+        find scripts -name '*.sh' -exec chmod +x {} +

@@ -135,6 +135,10 @@ teardown() {
 }
 
 # --- vendor repos ------------------------------------------------------------
+# The [[ -f /etc/yum.repos.d/... ]] guards make these tests silently vanish on
+# a machine that already has the vendor repo file installed — the maintainer's
+# daily driver, for example. CI containers are always clean, so the tests run
+# there; a local skip here means "host already provisioned", not a failure.
 
 @test "setup_docker_repo imports the Docker key and installs docker-ce.repo" {
     [[ -f /etc/yum.repos.d/docker-ce.repo ]] && skip "host already has docker-ce.repo"
