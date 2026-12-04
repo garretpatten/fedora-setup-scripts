@@ -1,14 +1,24 @@
 #!/bin/bash
 
 FAILURES=0
+PASS_TOTAL=0
+OPTIONAL_TOTAL=0
 
 section() {
     printf '\n== %s ==\n' "$1"
 }
 
+# Record a passing check. A detail starting with "optional" marks a check
+# that unconditionally passes (container/host limitations), counted
+# separately so the summary shows how many checks were really verified.
 pass() {
     local name="$1"
     local detail="${2:-}"
+    if [[ "$detail" == optional* ]]; then
+        OPTIONAL_TOTAL=$((OPTIONAL_TOTAL + 1))
+    else
+        PASS_TOTAL=$((PASS_TOTAL + 1))
+    fi
     if [[ -n "$detail" ]]; then
         printf '  ok  %-28s %s\n' "$name" "$detail"
     else
@@ -87,10 +97,15 @@ check_flatpak() {
 
 finish_validation() {
     local label="$1"
+    local total=$((PASS_TOTAL + OPTIONAL_TOTAL))
     printf '\n'
     if [[ "$FAILURES" -gt 0 ]]; then
         printf '%s failed: %d check(s).\n' "$label" "$FAILURES" >&2
         exit 1
     fi
-    printf '%s passed.\n' "$label"
+    if [[ "$OPTIONAL_TOTAL" -gt 0 ]]; then
+        printf '%s passed: %d check(s), %d optional.\n' "$label" "$total" "$OPTIONAL_TOTAL"
+    else
+        printf '%s passed: %d check(s).\n' "$label" "$total"
+    fi
 }

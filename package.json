@@ -5,6 +5,7 @@
     "install:all": "bash src/scripts/run-install.sh all",
     "installs": "bash src/scripts/run-install.sh all",
     "config": "bash src/scripts/run-config.sh",
+    "test": "bats --recursive tests/",
     "lint": "npm run lint:prettier && npm run lint:markdown && npm run lint:yaml",
     "lint:prettier": "prettier --check .",
     "lint:markdown": "markdownlint-cli2 \"**/*.md\" \"#node_modules\" \"#src/dotfiles\"",

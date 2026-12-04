@@ -166,18 +166,17 @@ Prefer the orchestrators so ordering stays predictable.
 | `validate-config.sh`       | After `master.sh` or full install + config |
 | `validate.sh`              | After `master.sh` (installs + config)      |
 
-CI runs four jobs in a `fedora:latest` container:
+CI runs three jobs in a `fedora:latest` container (plus a fast `changes` job that skips all of them when a PR touches no setup-affecting paths):
 
 - `test-cli`: `run-install.sh cli` → `validate-installs-cli.sh`
 - `test-config`: `run-config.sh` → `validate-config-only.sh`
-- `test-full`: `run-install.sh all` → `validate-installs.sh`
 - `test-master`: `master.sh` → `validate.sh` (full installs + config)
 
 ## Testing
 
 Tests come in two layers:
 
-- **Unit tests** (`tests/lib/*.bats`, [bats-core](https://github.com/bats-core/bats-core)): fast checks for the sourced helpers in `src/scripts/lib/` (DNF repos and packages, Flatpak, dotfiles, submodules, GNOME detection, `.zshrc` guard, `run_script` / parallel jobs) and for `scripts/check-shellcheck.sh`. Each test runs in a `mktemp -d` sandbox with `HOME`, `TEMP_DIR`, and `PROJECT_ROOT` pointed into it and fake `sudo`, `dnf`, `rpm`, `rpmkeys`, `curl`, `flatpak`, `install`, and `loginctl` from `tests/stubs/` first on `PATH`. No network access and no changes to the host, so they run on any Linux or macOS machine.
+- **Unit tests** (`tests/lib/*.bats`, [bats-core](https://github.com/bats-core/bats-core)): fast checks for the sourced helpers in `src/scripts/lib/` (DNF repos and packages, Flatpak, dotfiles, submodules, GNOME detection, `.zshrc` guard, `run_script` / parallel jobs), for `scripts/check-shellcheck.sh` and `scripts/lib/validate-common.sh`, staged **composition tests** for the orchestrators (`install/all.sh`, `config/all.sh`, `run-install.sh`, `run-config.sh`, `master.sh` — the real orchestrators run against a sandbox tree of recording leaf stubs, asserting phase order, CLI/desktop dispatch, and that parallel PIDs really overlap), and **data-file lints** over the real manifests (`repos/manifest`, `*.packages`, `flatpaks.txt`, `dotfiles.manifest`). Each test runs in a `mktemp -d` sandbox with `HOME`, `TEMP_DIR`, and `PROJECT_ROOT` pointed into it and fake `sudo`, `dnf`, `rpm`, `rpmkeys`, `curl`, `flatpak`, `install`, and `loginctl` from `tests/stubs/` first on `PATH`. No network access and no changes to the host, so they run on any Linux or macOS machine.
 - **Container integration** (the `test-*` jobs above, on `fedora:latest`): real installs and config followed by the `scripts/validate*.sh` gates. This is the only coverage for the leaf scripts under `src/scripts/install/` and `src/scripts/config/`.
 
 Run the unit tests locally with bats-core and its helper libraries:
@@ -191,13 +190,16 @@ git clone --depth 1 https://github.com/bats-core/bats-file ~/.bats/bats-file
 BATS_LIB_PATH=~/.bats bats --recursive tests/
 ```
 
+With bats and the helper libraries already on `BATS_LIB_PATH`, `npm test` runs the same suite.
+
 `tests/helpers/setup.bash` also looks for the helper libraries in `/usr/lib`, `/usr/local/lib`, `/usr/lib/bats`, and `/opt/homebrew/lib`.
 
-The `unit-tests` job in `.github/workflows/test-runner.yaml` (ubuntu-latest, no container) runs ShellCheck on `tests/` and then `bats --recursive tests/` on every push and pull request to `master`.
+The `unit-tests` job in `.github/workflows/test-runner.yaml` (ubuntu-latest, no container) runs ShellCheck on `tests/` and then `bats --recursive tests/` on every push and pull request to `master`. A `changes` job diffs against the base first and skips all four test jobs when nothing under `src/`, `tests/`, `scripts/`, or the workflow and its composite action changed (skipped jobs count as success for the required status checks); a failed detect fail-opens to running everything, and rapid pushes to the same ref cancel the superseded run.
 
 ```text
 tests/
-├── lib/<name>.bats      # mirrors src/scripts/lib/ (env.sh is in run.bats), plus check-shellcheck.bats
+├── lib/<name>.bats      # mirrors src/scripts/lib/ (env.sh is in run.bats), plus composition.bats,
+│                        # data-files.bats, validate-common.bats, and check-shellcheck.bats
 ├── helpers/setup.bash   # sandbox setup and stub-call assertions
 ├── stubs/               # fake binaries that record their calls
 └── fixtures/            # package lists, dotfiles tree, ShellCheck samples

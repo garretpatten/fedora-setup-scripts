@@ -120,9 +120,12 @@ actionlint
 
 ### Unit tests
 
-`tests/lib/<name>.bats` unit-tests the sourced helpers in `src/scripts/lib/<name>.sh`
-(plus `scripts/check-shellcheck.sh`) with [bats-core](https://github.com/bats-core/bats-core),
-bats-support, bats-assert, and bats-file. Run `bats --recursive tests/` (see README "Testing").
+`tests/lib/<name>.bats` unit-tests the sourced helpers in `src/scripts/lib/<name>.sh` (plus
+`scripts/lib/validate-common.sh` and `scripts/check-shellcheck.sh`), staged composition tests for
+the orchestrators (`composition.bats`), and data-file lints over the real manifests
+(`data-files.bats`), with [bats-core](https://github.com/bats-core/bats-core),
+bats-support, bats-assert, and bats-file. Run `bats --recursive tests/` (or `npm test`; see README
+"Testing").
 `tests/helpers/setup.bash` gives each test a sandbox `HOME`/`TEMP_DIR`/`PROJECT_ROOT` and
 puts `tests/stubs/` (fake `sudo`, `dnf`, `rpm`, `curl`, `flatpak`, ...) first on `PATH`; tests
 must never touch the network or the host. When you change a `lib/*.sh` helper, update or add
@@ -130,44 +133,52 @@ its tests. Leaf installers under `install/` stay covered by the container jobs o
 
 ### Test workflow
 
-`.github/workflows/test-runner.yaml` runs a fast `unit-tests` job (ubuntu-latest: ShellCheck on
-`tests/`, then `bats --recursive tests/`) and four jobs on `fedora:latest`:
+`.github/workflows/test-runner.yaml` starts with a `changes` job that diffs against the base and
+gates the test jobs on setup-affecting paths (`src/**`, `tests/**`, `scripts/**`, the workflow, and
+its composite action) — docs-only changes skip every test job, and a failed detect fail-opens to
+running everything. It then runs a fast `unit-tests` job (ubuntu-latest: ShellCheck on `tests/`,
+then `bats --recursive tests/`) and three jobs on `fedora:latest`:
 
 - `test-cli`: `run-install.sh cli` → `scripts/validate-installs-cli.sh`
 - `test-config`: `run-config.sh` → `scripts/validate-config-only.sh`
-- `test-full`: `run-install.sh all` → `scripts/validate-installs.sh`
 - `test-master`: `master.sh` → `scripts/validate.sh` (full installs + config)
+
+Rapid pushes to the same ref cancel the superseded run (`concurrency` with `cancel-in-progress`), and
+the container jobs share `.github/actions/fedora-ci-prerequisites` (dnf prerequisites + chmod
+preamble). `test-full` folded into `test-master` (its scenario is a subset of master's); the `CI`
+ruleset's required checks were updated in lockstep. Skipped jobs report "skipped", which counts as
+success for required status checks, so docs-only PRs stay mergeable.
 
 GNOME gsettings scripts no-op without an active GNOME session.
 
 ## Layout
 
-| Path                                                        | Role                                                    |
-| ----------------------------------------------------------- | ------------------------------------------------------- |
-| `src/scripts/lib/env.sh`                                    | `PROJECT_ROOT`, `TEMP_DIR`                              |
-| `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)               |
-| `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                     |
-| `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                |
-| `src/scripts/lib/git-submodules.sh`                         | Initialize/update submodules before config              |
-| `src/scripts/lib/dnf-packages.sh`                           | `install_dnf_packages_from_file` helper                 |
-| `src/scripts/lib/dnf-repo-add.sh`                           | RPM repository/key helpers                              |
-| `src/scripts/lib/flatpak-install.sh`                        | Flatpak app install helpers                             |
-| `tests/lib/*.bats`                                          | bats unit tests for `src/scripts/lib/*.sh`              |
-| `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli` for CLI-only)        |
-| `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                |
-| `src/scripts/install/packages/*.packages`                   | DNF package lists (one per line)                        |
-| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource packages for CLI install              |
-| `src/scripts/install/packages/third-party-desktop.packages` | Brave/appindicator packages for full install            |
-| `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                          |
-| `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/` |
-| `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                 |
-| `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                      |
-| `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                       |
-| `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                      |
-| `scripts/validate-installs.sh`                              | Validate full install outcomes                          |
-| `scripts/validate-config-only.sh`                           | Validate config-only outcomes                           |
-| `scripts/validate-config.sh`                                | Validate config after full install/master               |
-| `scripts/validate.sh`                                       | Validate installs + config after master                 |
+| Path                                                        | Role                                                                |
+| ----------------------------------------------------------- | ------------------------------------------------------------------- |
+| `src/scripts/lib/env.sh`                                    | `PROJECT_ROOT`, `TEMP_DIR`                                          |
+| `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)                           |
+| `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                                 |
+| `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                            |
+| `src/scripts/lib/git-submodules.sh`                         | Initialize/update submodules before config                          |
+| `src/scripts/lib/dnf-packages.sh`                           | `install_dnf_packages_from_file` helper                             |
+| `src/scripts/lib/dnf-repo-add.sh`                           | RPM repository/key helpers                                          |
+| `src/scripts/lib/flatpak-install.sh`                        | Flatpak app install helpers                                         |
+| `tests/lib/*.bats`                                          | bats tests for lib helpers, validators, composition, and data files |
+| `src/scripts/install/all.sh`                                | Full install orchestrator (`--cli` for CLI-only)                    |
+| `src/scripts/install/cli.sh`                                | Wrapper that runs `install/all.sh --cli`                            |
+| `src/scripts/install/packages/*.packages`                   | DNF package lists (one per line)                                    |
+| `src/scripts/install/packages/third-party-cli.packages`     | Docker/NodeSource packages for CLI install                          |
+| `src/scripts/install/packages/third-party-desktop.packages` | Brave/appindicator packages for full install                        |
+| `src/scripts/install/apps/pass-cli.sh`                      | Proton Pass CLI binary install                                      |
+| `src/scripts/install/`                                      | `packages/`, `apps/`, `dev/`, `shell/`, `post-install/`             |
+| `src/scripts/config/<category>/`                            | Dotfiles/GNOME/system config + `all.sh`                             |
+| `scripts/lib/validate-installs-sections.sh`                 | Shared install validation sections                                  |
+| `scripts/lib/validate-config-sections.sh`                   | Shared config validation sections                                   |
+| `scripts/validate-installs-cli.sh`                          | Validate CLI-only install outcomes                                  |
+| `scripts/validate-installs.sh`                              | Validate full install outcomes                                      |
+| `scripts/validate-config-only.sh`                           | Validate config-only outcomes                                       |
+| `scripts/validate-config.sh`                                | Validate config after full install/master                           |
+| `scripts/validate.sh`                                       | Validate installs + config after master                             |
 
 ## Product and safety constraints
 
