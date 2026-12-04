@@ -114,8 +114,10 @@ jobs:
       image: fedora:latest
 
     steps:
-      - name: Install CI prerequisites
-        uses: ./.github/actions/fedora-ci-prerequisites
+      - name: Install git for checkout
+        # The fedora container has no git; bootstrap just enough for
+        # actions/checkout, then the shared composite action installs the rest.
+        run: dnf -y install git ca-certificates
 
       - name: Checkout repository
         # actions/checkout v7.0.1
@@ -123,6 +125,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           submodules: recursive
+
+      - name: Install CI prerequisites
+        uses: ./.github/actions/fedora-ci-prerequisites
 
       - name: Run CLI-only install
         run: |
@@ -142,8 +147,10 @@ jobs:
       image: fedora:latest
 
     steps:
-      - name: Install CI prerequisites
-        uses: ./.github/actions/fedora-ci-prerequisites
+      - name: Install git for checkout
+        # The fedora container has no git; bootstrap just enough for
+        # actions/checkout, then the shared composite action installs the rest.
+        run: dnf -y install git ca-certificates
 
       - name: Checkout repository
         # actions/checkout v7.0.1
@@ -151,6 +158,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           submodules: recursive
+
+      - name: Install CI prerequisites
+        uses: ./.github/actions/fedora-ci-prerequisites
 
       - name: Run configuration
         run: |
@@ -170,8 +180,10 @@ jobs:
       image: fedora:latest
 
     steps:
-      - name: Install CI prerequisites
-        uses: ./.github/actions/fedora-ci-prerequisites
+      - name: Install git for checkout
+        # The fedora container has no git; bootstrap just enough for
+        # actions/checkout, then the shared composite action installs the rest.
+        run: dnf -y install git ca-certificates
 
       - name: Checkout repository
         # actions/checkout v7.0.1
@@ -179,6 +191,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           submodules: recursive
+
+      - name: Install CI prerequisites
+        uses: ./.github/actions/fedora-ci-prerequisites
 
       - name: Run setup scripts
         run: |
