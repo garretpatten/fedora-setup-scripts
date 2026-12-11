@@ -12,7 +12,7 @@
 <p align="center"><strong>Production-style Bash provisioning for standardized developer workstations.</strong></p>
 
 <p align="center">
-    Split <strong>install</strong> and <strong>configuration</strong> flows, audited helper patterns, submodule-backed dotfiles, and CI you can anchor release gates on—whether you onboard one laptop or fifty.
+    Split <strong>install</strong> and <strong>configuration</strong> flows, audited helper patterns, dotfiles sourced from a standalone clone, and CI you can anchor release gates on—whether you onboard one laptop or fifty.
 </p>
 
 <p align="center">
@@ -51,8 +51,8 @@
 
 Fedora Setup Scripts automate a **baseline engineering stack**: security tooling,
 shells and terminals, development runtimes (Node, Docker, Neovim, and peers), GNOME ergonomics when a
-desktop session exists, and a pinned **dotfiles** submodule for editor and tmux parity across
-machines. The layout and philosophy mirror [ubuntu-setup-scripts](https://github.com/garretpatten/ubuntu-setup-scripts), with **DNF/RPM** repositories, **Flatpak**, and Fedora-specific paths (e.g. `dnf-automatic`, Brave’s RPM repo, Proton VPN stable RPM, **Ghostty** when Fedora ships it in enabled repos).
+desktop session exists, and **dotfiles** linked from a standalone clone at \`~/Projects/dotfiles\` for
+editor and tmux parity across machines. The layout and philosophy mirror [ubuntu-setup-scripts](https://github.com/garretpatten/ubuntu-setup-scripts), with **DNF/RPM** repositories, **Flatpak**, and Fedora-specific paths (e.g. `dnf-automatic`, Brave’s RPM repo, Proton VPN stable RPM, **Ghostty** when Fedora ships it in enabled repos).
 
 ## ✨ Features
 
@@ -89,12 +89,6 @@ cd fedora-setup-scripts
 npm install
 ```
 
-1. **Update submodules** (for dotfiles)
-
-```bash
-git submodule update --init --remote --recursive src/dotfiles/
-```
-
 1. **Make scripts executable**
 
 ```bash
@@ -116,7 +110,7 @@ npm run all
 | `npm run all`         | Full provisioning (`master.sh`): config first, then installs, then remaining config.                         |
 | `npm run install:cli` | CLI-only install (`run-install.sh cli`): no desktop/media apps.                                              |
 | `npm run install:all` | Full install (`run-install.sh all`): CLI + desktop/native. Default when `run-install.sh` has no argument.    |
-| `npm run config`      | Configuration bundle only (`run-config.sh`): defaults, home layout, firewall, submodule copies, shell.       |
+| `npm run config`      | Configuration bundle only (`run-config.sh`): defaults, home layout, firewall, dotfiles links, shell.         |
 | `npm run lint`        | **Prettier**, **markdownlint-cli2**, **yamllint** (local checks; see **[CONTRIBUTING](./CONTRIBUTING.md)**). |
 
 Bash equivalents:
@@ -125,11 +119,11 @@ Bash equivalents:
 bash src/scripts/run-install.sh       # full install (default: all)
 bash src/scripts/run-install.sh cli   # CLI-only install
 bash src/scripts/run-install.sh all   # full install
-bash src/scripts/run-config.sh        # config only (submodules are synced)
+bash src/scripts/run-config.sh        # config only (ensures the dotfiles clone exists)
 bash src/scripts/master.sh            # install + config
 ```
 
-Use **`npm run config`** when packages are already satisfied but GNOME or dotfiles subtrees should refresh after a submodule bump.
+Use **`npm run config`** when packages are already satisfied but GNOME settings or dotfiles links should be refreshed. Linked dotfiles follow the clone, so `git -C ~/Projects/dotfiles pull` is enough for content changes.
 
 ### Granular scripts
 
@@ -176,7 +170,7 @@ CI runs three jobs in a `fedora:latest` container (plus a fast `changes` job tha
 
 Tests come in two layers:
 
-- **Unit tests** (`tests/lib/*.bats`, [bats-core](https://github.com/bats-core/bats-core)): fast checks for the sourced helpers in `src/scripts/lib/` (DNF repos and packages, Flatpak, dotfiles, submodules, GNOME detection, `.zshrc` guard, `run_script` / parallel jobs), for `scripts/check-shellcheck.sh` and `scripts/lib/validate-common.sh`, staged **composition tests** for the orchestrators (`install/all.sh`, `config/all.sh`, `run-install.sh`, `run-config.sh`, `master.sh` — the real orchestrators run against a sandbox tree of recording leaf stubs, asserting phase order, CLI/desktop dispatch, and that parallel PIDs really overlap), and **data-file lints** over the real manifests (`repos/manifest`, `*.packages`, `flatpaks.txt`, `dotfiles.manifest`). Each test runs in a `mktemp -d` sandbox with `HOME`, `TEMP_DIR`, and `PROJECT_ROOT` pointed into it and fake `sudo`, `dnf`, `rpm`, `rpmkeys`, `curl`, `flatpak`, `install`, and `loginctl` from `tests/stubs/` first on `PATH`. No network access and no changes to the host, so they run on any Linux or macOS machine.
+- **Unit tests** (`tests/lib/*.bats`, [bats-core](https://github.com/bats-core/bats-core)): fast checks for the sourced helpers in `src/scripts/lib/` (DNF repos and packages, Flatpak, dotfiles clone and tier-model linkers, \`~/Projects\` clone-all delegation, GNOME detection, `.zshrc` guard, `run_script` / parallel jobs), for `scripts/check-shellcheck.sh` and `scripts/lib/validate-common.sh`, staged **composition tests** for the orchestrators (`install/all.sh`, `config/all.sh`, `run-install.sh`, `run-config.sh`, `master.sh` — the real orchestrators run against a sandbox tree of recording leaf stubs, asserting phase order, CLI/desktop dispatch, and that parallel PIDs really overlap), and **data-file lints** over the real manifests (`repos/manifest`, `*.packages`, `flatpaks.txt`, `dotfiles.manifest`). Each test runs in a `mktemp -d` sandbox with `HOME`, `TEMP_DIR`, and `PROJECT_ROOT` pointed into it (the dotfiles clone is a fixture copy at a sandboxed `~/Projects/dotfiles`, and on-demand clones use local seed repositories) and fake `sudo`, `dnf`, `rpm`, `rpmkeys`, `curl`, `flatpak`, `install`, and `loginctl` from `tests/stubs/` first on `PATH`. No network access and no changes to the host, so they run on any Linux or macOS machine.
 - **Container integration** (the `test-*` jobs above, on `fedora:latest`): real installs and config followed by the `scripts/validate*.sh` gates. This is the only coverage for the leaf scripts under `src/scripts/install/` and `src/scripts/config/`.
 
 Run the unit tests locally with bats-core and its helper libraries:
@@ -221,10 +215,10 @@ fedora-setup-scripts/
 │   │   │   ├── dnf-packages.sh
 │   │   │   ├── dnf-repo-add.sh
 │   │   │   ├── flatpak-install.sh
-│   │   │   ├── git-submodules.sh
 │   │   │   ├── gnome-session.sh
 │   │   │   ├── zsh-login.sh
-│   │   │   └── dotfiles-install.sh
+│   │   │   ├── dotfiles-install.sh
+│   │   │   └── projects.sh
 │   │   ├── install/
 │   │   │   ├── all.sh
 │   │   │   ├── cli.sh
@@ -242,7 +236,6 @@ fedora-setup-scripts/
 │   │       ├── dev/
 │   │       ├── security/
 │   │       └── shell/
-│   ├── dotfiles/               # submodule
 │   └── assets/
 │       └── fedora.txt          # completion banner
 ├── scripts/                    # validation scripts
@@ -251,14 +244,14 @@ fedora-setup-scripts/
 
 ### Execution flow (`master.sh`)
 
-1. Initialize/update the `src/dotfiles` submodule.
+1. Ensure the dotfiles clone at `~/Projects/dotfiles` (cloned on demand), init its pinned submodules, and record its path in `~/.dotfiles_path`.
 2. **`install/preflight/all.sh`** — DNF refresh, toolchain packages, timezone nudge off **UTC**
 3. **`config/system/all.sh`** — GNOME defaults when D-Bus/schemas exist; **`dnf-automatic`** timer; GDM **`AllowGuest`** hint; logind + sysctl keepalive drop-in
 4. **`config/home/all.sh`** — home scaffold and permissions
 5. **`install/all.sh`** — package lists, vendor repos, per-app installers
 6. **`config/dev/all.sh`** — dotfiles symlinks/manifest + Git globals
 7. **`config/security/all.sh`** — stop/disable **firewalld** when present, then **UFW** defaults
-8. **`config/shell/all.sh`** — shell dotfiles + best-effort **`chsh`**
+8. **`config/shell/all.sh`** — TPM plugins for the linked tmux config + best-effort **`chsh`**
 
 ---
 
@@ -294,6 +287,7 @@ Plain-text package lists consumed by `lib/dnf-packages.sh`:
 - **Python**, **Docker CE** repo, **`docker-compose-plugin`**, **Neovim**, **`gh`**, **`shellcheck`**
 - **Language servers**: npm-based + best-effort `lua-language-server` binary
 - **`semgrep`** (pip), **`rustup`**, **Cursor CLI**, **Ollama**
+- **`~/Projects`**: `install/dev/projects.sh` clones every non-archived `garretpatten` repository (including `dotfiles`) by delegating to `git-scripts/clone-all.sh` from [system-scripts](https://github.com/garretpatten/system-scripts) (bootstrapped on demand); export `GITHUB_TOKEN` to include private repositories
 
 #### 🎬 **Media** (`install/apps/` + Flatpak)
 
@@ -335,7 +329,7 @@ Minimal/CI runners without GNOME sessions skip **`gsettings`** safely.
 
 #### 💻 **Editor & Git prefs** (`config/dev/all.sh`)
 
-Dotfiles symlinks/manifest, VS Code **`settings.json`** seed, first-touch **`~/.gitconfig`**.
+Dotfiles from the clone at **`~/Projects/dotfiles`**: each `config/<app>/` is symlinked under `~/.config/` except the **`opencode`** and **`ghostty`** hybrids (real directories with per-entry links and a generated Ghostty entry that includes `base.conf` + `linux.conf`); **`.zshrc`**, **`.zshenv`**, **`.vimrc`**, **`.npmrc`**, and **`.cargo/config.toml`** are symlinked into the clone (an existing file is backed up as `<file>.dotfiles-bak-<timestamp>`); **`.bashrc`** and VS Code **`settings.json`** are copied if missing; a stale **`~/.tmux.conf`** shim is backed up so tmux reads `~/.config/tmux/tmux.conf`. Plus first-touch **`~/.gitconfig`**.
 
 #### 🔒 **UFW posture** (`config/security/all.sh`)
 
@@ -343,9 +337,9 @@ Stops/disables **firewalld** when the unit exists, then **`ufw`** reset/deny-in/
 
 #### 🐚 **Shell dotfiles** (`config/shell/all.sh`)
 
-Modular tmux tree, oh-my-posh, Ghostty configs, home files, best-effort **`chsh`**.
+TPM plugins for the linked tmux config, best-effort **`chsh`**.
 
-**Full symlink mirror** from **`src/dotfiles`**: **`./setup.sh --link-xdg-config`** (see the [dotfiles README](https://github.com/garretpatten/dotfiles/blob/master/README.md)).
+Dotfiles content lives in [garretpatten/dotfiles](https://github.com/garretpatten/dotfiles) (see its [README](https://github.com/garretpatten/dotfiles/blob/master/README.md)); this repository carries no copy of it.
 
 ## 📊 Monitoring & logs
 
@@ -403,7 +397,7 @@ chsh -s "$(command -v zsh)"
 | Resource                                | Use                                         |
 | --------------------------------------- | ------------------------------------------- |
 | [Code of Conduct](./CODE_OF_CONDUCT.md) | Expected behavior in issues and PRs         |
-| [Contributing](./CONTRIBUTING.md)       | Branching, checks, submodule notes          |
+| [Contributing](./CONTRIBUTING.md)       | Branching, checks, dotfiles notes           |
 | [Security policy](./SECURITY.md)        | Vulnerability reporting (not public issues) |
 | [Agent guide](./AGENTS.md)              | Conventions for assistants working in-repo  |
 

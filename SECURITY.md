@@ -8,7 +8,7 @@ Security fixes ship on the default branch (**`master`**). Consume this repositor
 
 Email **Garret Patten** at **<garret.patten@proton.me>** with:
 
-- Brief description of impact and suspected component (script path, downloader, COPR/repo, submodule).
+- Brief description of impact and suspected component (script path, downloader, COPR/repo, dotfiles clone).
 - Whether you believe it is remotely exploitable and any proof-of-concept you can safely share.
 
 You should receive acknowledgement of receipt; substantive updates align with remediation progress. If a finding is declined, reasoning will be given.

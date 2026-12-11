@@ -109,25 +109,24 @@ is_data_line() {
     fi
 }
 
-@test "dotfiles.manifest file entries exist under the dotfiles submodule" {
-    if [[ ! -e "$REPO_ROOT/src/dotfiles/.git" ]]; then
-        skip "dotfiles submodule is not initialized"
-    fi
+@test "dotfiles.manifest entries are well-formed file or link lines" {
+    # Sources live in the standalone ~/Projects/dotfiles clone, not in this
+    # repository, so only the line format is checked here.
     local errors="" line kind rel_src dest
     while IFS= read -r line || [[ -n "$line" ]]; do
         if ! is_data_line "$line"; then
             continue
         fi
         read -r kind rel_src dest _unused <<<"$line"
-        if [[ "$kind" != file || -z "$rel_src" || -z "$dest" ]]; then
-            errors+="expected 'file <src> <dest>': $line"$'\n'
+        if [[ ("$kind" != file && "$kind" != link) || -z "$rel_src" || -z "$dest" ]]; then
+            errors+="expected 'file|link <src> <dest>': $line"$'\n'
             continue
+        fi
+        if [[ "${rel_src:0:1}" == "/" || "$rel_src" == *..* ]]; then
+            errors+="source must be relative to the dotfiles clone: $line"$'\n'
         fi
         if [[ "${dest:0:1}" != "~" && "${dest:0:1}" != "/" ]]; then
             errors+="destination must start with ~ or /: $line"$'\n'
-        fi
-        if [[ ! -f "$REPO_ROOT/src/dotfiles/$rel_src" ]]; then
-            errors+="missing under src/dotfiles: $rel_src"$'\n'
         fi
     done <"$REPO_ROOT/src/scripts/config/dotfiles.manifest"
 

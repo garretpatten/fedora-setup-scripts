@@ -4,11 +4,16 @@ Fedora provisioning scripts under `src/scripts/`: Omarchy-style per-app install/
 scripts, orchestrated by `master.sh`, `run-install.sh`, and `run-config.sh`.
 `run-install.sh` accepts `cli` (CLI-only) or `all` (CLI + desktop/native); npm
 shortcuts are `npm run install:cli`, `npm run install:all`, `npm run config`, and
-`npm run all`. The `src/dotfiles` submodule is maintained separately. **Never edit,
-commit, or bump `src/dotfiles` from this repo** unless the user explicitly asks.
-Consume it read-only via `link_dotfiles_xdg_config_dirs` in `config/dotfiles.sh`
-(symlinks each `src/dotfiles/config/<app>/` under `~/.config/`) and targeted file copies.
-`run-config.sh` and `master.sh` initialize/update submodules before running config.
+`npm run all`. Dotfiles are consumed read-only via `link_dotfiles_xdg_config_dirs` in
+`config/dotfiles.sh`, the `opencode`/`ghostty` hybrids, and the manifest's link and
+copy entries; all resolve their source with `dotfiles_root`, which ensures a proper
+clone of the dotfiles repository at `~/Projects/dotfiles` (cloned on demand from the
+canonical URL). `~/.config` symlinks and home-file links/copies must point at that
+clone — **never** at a nested copy of the dotfiles files inside this repository.
+`run-config.sh` and `master.sh` ensure the dotfiles clone before running config.
+Project repositories are cloned into `~/Projects` by `dev/projects.sh`, which
+delegates to the existing `git-scripts/clone-all.sh` from `garretpatten/system-scripts`
+(bootstrapped on demand) rather than maintaining its own repository list.
 
 ## Repository standards
 
@@ -38,19 +43,26 @@ metadata, CI and quality, and exceptions.
 - For a full compliance review, use the `github-audit` skill, which audits a repository
   against these standards and reports numbered findings.
 
-## Dotfiles submodule
+## Dotfiles clone
 
-`src/dotfiles/` is a **Git submodule** pinned to a commit of
-[garretpatten/dotfiles](https://github.com/garretpatten/dotfiles).
-Never edit files inside `src/dotfiles/` directly in this repository.
+Dotfiles come from the standalone clone of
+[garretpatten/dotfiles](https://github.com/garretpatten/dotfiles) at
+`~/Projects/dotfiles`; this repository carries no copy of them. Never vendor dotfiles
+files here or point a `$HOME` symlink anywhere but the clone.
 
-If a dotfiles change is needed:
+The tier model: state-free `config/<app>/` dirs are whole-dir symlinks into the clone;
+`opencode` and `ghostty` are hybrids (a real `~/.config/<app>/` with per-entry links,
+plus a generated Ghostty entry that `config-file`-includes `base.conf` + `linux.conf`);
+manifest `link` entries (`.zshrc`, `.zshenv`, `.vimrc`, `.npmrc`,
+`.cargo/config.toml`) are symlinks, `file` entries (`.bashrc`, VS Code settings) are
+copy-if-missing, and a stale `~/.tmux.conf` shim is backed up so tmux reads
+`~/.config/tmux/tmux.conf`. `ensure_dotfiles_clone` also inits the clone's pinned
+submodules and records its path in `~/.dotfiles_path` for `home/.zshrc`.
 
-1. Make the change in the `dotfiles` repository and push it.
-2. In this repository, update the submodule:
-   `cd src/dotfiles && git pull origin master && cd ../..`
-3. Commit the submodule pointer change:
-   `git add src/dotfiles && git commit -m "Bump dotfiles submodule"`
+If a dotfiles change is needed, make it in the `dotfiles` repository and push it;
+machines pick it up by pulling the clone (links follow it, copy-if-missing files keep
+the machine's current copy). Tests model the clone with fixtures at a sandboxed
+`~/Projects/dotfiles` and local seed repositories — no network.
 
 ## Before you finish
 
@@ -113,7 +125,7 @@ equivalents. Run them whenever you touch those file types:
 ```bash
 npm ci  # installs the local Prettier + markdownlint-cli2
 npx prettier --check $(git diff --name-only origin/master)
-npx markdownlint-cli2 "**/*.md" "!node_modules/**" "!src/dotfiles/**"
+npx markdownlint-cli2 "**/*.md" "!node_modules/**"
 yamllint $(git ls-files '*.yaml' '*.yml')  # never run yamllint on "." — it scans node_modules
 actionlint
 ```
@@ -159,7 +171,8 @@ GNOME gsettings scripts no-op without an active GNOME session.
 | `src/scripts/lib/run.sh`                                    | `run_script` helper (forwards extra args)                           |
 | `src/scripts/lib/gnome-session.sh`                          | Skip GNOME config when not on GNOME                                 |
 | `src/scripts/lib/zsh-login.sh`                              | `.zshrc` pass-cli guard for provisioning                            |
-| `src/scripts/lib/git-submodules.sh`                         | Initialize/update submodules before config                          |
+| `src/scripts/lib/dotfiles-install.sh`                       | `dotfiles_root`, clone ensure, config linkers and hybrids           |
+| `src/scripts/lib/projects.sh`                               | `run_clone_all` (delegates to system-scripts)                       |
 | `src/scripts/lib/dnf-packages.sh`                           | `install_dnf_packages_from_file` helper                             |
 | `src/scripts/lib/dnf-repo-add.sh`                           | RPM repository/key helpers                                          |
 | `src/scripts/lib/flatpak-install.sh`                        | Flatpak app install helpers                                         |

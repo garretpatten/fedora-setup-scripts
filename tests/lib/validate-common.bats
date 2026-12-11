@@ -134,6 +134,31 @@ make_probe() {
     assert_equal "$stderr" "$(fail_line missing "missing path: $SANDBOX/not-here")"
 }
 
+@test "clone_root reads ~/.dotfiles_path and falls back to ~/Projects/dotfiles" {
+    run clone_root
+    assert_output "$HOME/Projects/dotfiles"
+    printf '%s\n' "$SANDBOX/custom-clone" >"$HOME/.dotfiles_path"
+    run clone_root
+    assert_output "$SANDBOX/custom-clone"
+}
+
+@test "check_clone_path passes for a path linked into the clone and fails otherwise" {
+    mkdir -p "$HOME/Projects/dotfiles/config/nvim" "$HOME/.config" "$SANDBOX/elsewhere"
+    ln -s "$HOME/Projects/dotfiles/config/nvim" "$HOME/.config/nvim"
+    run check_clone_path nvim "$HOME/.config/nvim"
+    assert_success
+    assert_output "$(ok_line nvim "$HOME/.config/nvim -> $HOME/Projects/dotfiles/config/nvim")"
+    ln -s "$SANDBOX/elsewhere" "$HOME/.config/other"
+    run --separate-stderr check_clone_path other "$HOME/.config/other"
+    assert_success
+    # shellcheck disable=SC2154 # $stderr is set by run --separate-stderr
+    assert_equal "$stderr" "$(fail_line other "not linked into the clone: $HOME/.config/other")"
+    run --separate-stderr check_clone_path gone "$HOME/.config/gone"
+    assert_equal "$stderr" "$(fail_line gone "missing path: $HOME/.config/gone")"
+    check_clone_path other "$HOME/.config/other" 2>/dev/null
+    assert_equal "$FAILURES" 1
+}
+
 @test "flatpak_installed matches exact app ids from the flatpak list" {
     export FLATPAK_STUB_INSTALLED=$'com.example.App\norg.other.Thing'
     run flatpak_installed com.example.App
