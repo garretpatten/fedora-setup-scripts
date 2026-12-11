@@ -25,7 +25,18 @@ common_setup() {
     export TEMP_DIR="$SANDBOX/tmp"
     export PROJECT_ROOT="$SANDBOX/project"
     mkdir -p "$HOME" "$TEMP_DIR" "$PROJECT_ROOT"
-    unset XDG_CONFIG_HOME
+    unset XDG_CONFIG_HOME DOTFILES_HOME DOTFILES_REPO SYSTEM_SCRIPTS_HOME \
+        SYSTEM_SCRIPTS_REPO GITHUB_USERNAME PROJECTS_DIR
+
+    # Isolated git config so local seed repos (standing in for the dotfiles
+    # and system-scripts remotes) never use host signing or user settings.
+    export GIT_CONFIG_GLOBAL="$SANDBOX/gitconfig"
+    export GIT_CONFIG_SYSTEM=/dev/null
+    git config --file "$GIT_CONFIG_GLOBAL" user.email "test@example.com"
+    git config --file "$GIT_CONFIG_GLOBAL" user.name "Test"
+    git config --file "$GIT_CONFIG_GLOBAL" commit.gpgsign false
+    git config --file "$GIT_CONFIG_GLOBAL" tag.gpgsign false
+    git config --file "$GIT_CONFIG_GLOBAL" init.defaultBranch master
 
     # Fake sudo/dnf/rpm/rpmkeys/curl/flatpak/install/sleep/loginctl shadow the
     # real ones, so nothing touches the network or the host system.
@@ -35,7 +46,7 @@ common_setup() {
     unset CURL_STUB_MODE CURL_STUB_BODY DNF_STUB_COPR_ENABLED DNF_STUB_FAIL_PACKAGES \
         DNF_STUB_FAIL_ALL RPM_STUB_KEYS RPM_STUB_INSTALLED RPM_STUB_FEDORA_RELEASE \
         FLATPAK_STUB_INSTALLED FLATPAK_STUB_FAIL FLATPAK_STUB_FAIL_ONCE \
-        LOGINCTL_STUB_SESSIONS LOGINCTL_STUB_DESKTOP GIT_STUB_SUBMODULE_STATUS
+        LOGINCTL_STUB_SESSIONS LOGINCTL_STUB_DESKTOP
 }
 
 common_teardown() {

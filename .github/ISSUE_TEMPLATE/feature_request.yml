@@ -39,7 +39,7 @@ body:
         - install/ (DNF, COPR/RPM repos, installers, clones)
         - config/ (GNOME, dotfiles, UFW/firewalld interplay)
         - docs / tooling / CI (Fedora container checks)
-        - submodule dotfiles consumed here
+        - dotfiles clone (~/Projects/dotfiles) consumed here
       default: 0
 
   - type: textarea

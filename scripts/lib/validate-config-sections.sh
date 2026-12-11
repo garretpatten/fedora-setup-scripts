@@ -4,17 +4,31 @@
 
 validate_config_dotfiles() {
     section 'Dotfiles'
-    check_path dotfiles-nvim "$HOME/.config/nvim"
-    check_path dotfiles-fastfetch "$HOME/.config/fastfetch"
-    check_path dotfiles-btop "$HOME/.config/btop"
-    check_path dotfiles-zellij "$HOME/.config/zellij"
-    check_path dotfiles-tmux "$HOME/.config/tmux"
-    check_path dotfiles-ghostty "$HOME/.config/ghostty"
-    check_path dotfiles-oh-my-posh "$HOME/.config/oh-my-posh"
-    check_path dotfiles-zsh "$HOME/.config/zsh"
-    check_path zshrc "$HOME/.zshrc"
+    check_clone_path dotfiles-nvim "$HOME/.config/nvim"
+    check_clone_path dotfiles-fastfetch "$HOME/.config/fastfetch"
+    check_clone_path dotfiles-btop "$HOME/.config/btop"
+    check_clone_path dotfiles-zellij "$HOME/.config/zellij"
+    check_clone_path dotfiles-tmux "$HOME/.config/tmux"
+    check_clone_path dotfiles-oh-my-posh "$HOME/.config/oh-my-posh"
+    check_clone_path dotfiles-zsh "$HOME/.config/zsh"
+    check_path dotfiles-ghostty-entry "$HOME/.config/ghostty/config"
+    check_clone_path dotfiles-ghostty-themes "$HOME/.config/ghostty/themes"
+    if grep -q "config/ghostty/base.conf" "$HOME/.config/ghostty/config" 2>/dev/null; then
+        pass dotfiles-ghostty-includes 'entry config-file-includes the clone base'
+    else
+        fail dotfiles-ghostty-includes 'expected config-file base.conf in ~/.config/ghostty/config'
+    fi
+    check_clone_path dotfiles-opencode-agents "$HOME/.config/opencode/AGENTS.md"
+    check_clone_path dotfiles-opencode-commands "$HOME/.config/opencode/commands"
+    check_clone_path dotfiles-opencode-jsonc "$HOME/.config/opencode/opencode.jsonc"
+    check_clone_path dotfiles-opencode-skills "$HOME/.config/opencode/skills"
+    check_clone_path dotfiles-opencode-cli "$HOME/.config/opencode/cli.json"
+    check_clone_path zshrc "$HOME/.zshrc"
+    check_clone_path zshenv "$HOME/.zshenv"
+    check_clone_path vimrc "$HOME/.vimrc"
+    check_clone_path npmrc "$HOME/.npmrc"
+    check_clone_path cargo-config "$HOME/.cargo/config.toml"
     check_path bashrc "$HOME/.bashrc"
-    check_path tmux-conf "$HOME/.config/tmux/tmux.conf"
 }
 
 validate_config_tmux() {
@@ -22,6 +36,12 @@ validate_config_tmux() {
     check_path tmux-tpm "$HOME/.tmux/plugins/tpm/tpm"
     check_path tmux-plugin-resurrect "$HOME/.tmux/plugins/tmux-resurrect"
     check_path tmux-plugin-continuum "$HOME/.tmux/plugins/tmux-continuum"
+    check_clone_path tmux-config "$HOME/.config/tmux/tmux.conf"
+    if [[ -e "$HOME/.tmux.conf" ]]; then
+        fail tmux-shim-retired "$HOME/.tmux.conf should not exist"
+    else
+        pass tmux-shim-retired 'tmux reads ~/.config/tmux/tmux.conf'
+    fi
 }
 
 validate_config_home() {

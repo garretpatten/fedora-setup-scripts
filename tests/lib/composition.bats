@@ -38,6 +38,14 @@ SCRIPT
     export BASH_ENV="$SANDBOX/bash-env.sh"
 }
 
+# Pre-seed the standalone dotfiles clone the orchestrators ensure up front,
+# as an empty git repository, so ensure_dotfiles_clone never reaches the
+# network and its submodule init succeeds quietly.
+seed_dotfiles_clone() {
+    mkdir -p "$HOME/Projects/dotfiles"
+    git -C "$HOME/Projects/dotfiles" init -q
+}
+
 # Write a recording stub for a leaf script (path relative to src/scripts/).
 # The stub logs "leaf <rel> [args]"; $2 appends a bespoke shell snippet for
 # markers or waits.
@@ -92,7 +100,7 @@ stage_install_all() {
     done
 
     local async_script
-    for async_script in dev/nvm.sh dev/rustup.sh dev/cursor-cli.sh dev/ollama.sh \
+    for async_script in dev/projects.sh dev/nvm.sh dev/rustup.sh dev/cursor-cli.sh dev/ollama.sh \
         dev/semgrep.sh dev/ruby-gems.sh dev/vue-cli.sh dev/language-servers.sh \
         shell/meslo-nerd-font.sh shell/oh-my-posh.sh \
         apps/hacking-repos.sh apps/ufw-docker.sh apps/flatpaks.sh; do
@@ -140,7 +148,7 @@ SCRIPT
     export OVERLAP_DIR
     mkdir -p "$OVERLAP_DIR"
 
-    # nvm (first async job) holds the phase open until rustup (second) has
+    # nvm (an async job) holds the phase open until rustup (the next one) has
     # really started. If the jobs were serialized like the #21 bug, nvm would
     # give up long before rustup runs, so overlap-confirmed would not exist.
     stub_leaf install/dev/nvm.sh 'touch "$OVERLAP_DIR/nvm-started"
@@ -168,6 +176,7 @@ touch "$OVERLAP_DIR/rustup-started"'
     assert_file_exists "$OVERLAP_DIR/nvm-finished"
     assert_file_exists "$OVERLAP_DIR/overlap-confirmed"
     assert_stub_call '^leaf install/repos/setup.sh$'
+    assert_stub_call '^leaf install/dev/projects.sh$'
     assert_stub_call '^leaf install/dev/nvm.sh$'
     assert_stub_call '^leaf install/dev/rustup.sh$'
     assert_stub_call '^sudo dnf install -y base-pkg$'
@@ -256,18 +265,19 @@ stage_run_install() {
 stage_run_config() {
     stage_scripts_tree
     cp "$REPO_ROOT/src/scripts/run-config.sh" "$STAGE_SCRIPTS/run-config.sh"
-    cp "$LIB_DIR/git-submodules.sh" "$LIB_DIR/zsh-login.sh" "$STAGE_SCRIPTS/lib/"
+    cp "$LIB_DIR/dotfiles-install.sh" "$LIB_DIR/zsh-login.sh" "$STAGE_SCRIPTS/lib/"
+    seed_dotfiles_clone
     stub_leaf config/all.sh
 }
 
-@test "run-config.sh runs the submodule and zsh guards, then config/all.sh" {
+@test "run-config.sh ensures the dotfiles clone and the zsh guard, then config/all.sh" {
     stage_run_config
     run --separate-stderr bash "$STAGE_SCRIPTS/run-config.sh"
     assert_success
-    # The stage is not a git checkout, so the submodule guard warns and the
-    # run continues — exactly the real behavior for a non-git destination.
     # shellcheck disable=SC2154 # $stderr is set by run --separate-stderr
-    assert_equal "$stderr" "WARNING: Not a git repository; skipping submodule sync."
+    assert_equal "$stderr" ""
+    assert_file_exists "$HOME/.dotfiles_path"
+    assert_equal "$(cat "$HOME/.dotfiles_path")" "$HOME/Projects/dotfiles"
     assert_stub_calls "leaf config/all.sh"
 }
 
@@ -276,7 +286,8 @@ stage_run_config() {
 stage_master() {
     stage_scripts_tree
     cp "$REPO_ROOT/src/scripts/master.sh" "$STAGE_SCRIPTS/master.sh"
-    cp "$LIB_DIR/git-submodules.sh" "$LIB_DIR/zsh-login.sh" "$STAGE_SCRIPTS/lib/"
+    cp "$LIB_DIR/dotfiles-install.sh" "$LIB_DIR/zsh-login.sh" "$STAGE_SCRIPTS/lib/"
+    seed_dotfiles_clone
     stub_leaf install/preflight/all.sh
     stub_leaf config/system/all.sh
     stub_leaf config/home/all.sh

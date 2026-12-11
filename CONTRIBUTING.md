@@ -13,7 +13,7 @@ Use [GitHub Issues](https://github.com/garretpatten/fedora-setup-scripts/issues)
 - Branch from **`master`**, focused scope per PR.
 - Keep installs idempotent (skip work if keys, repos, or targets already satisfy the goal).
 - **Headless-safe**: **`gsettings`** only behind **`gnome_session_active`**; do not require a GNOME session in CI-only paths.
-- **Dotfiles submodule**: substantive configs belong upstream in **`src/dotfiles`** unless the provisioning scripts own one-off machine behavior — submodule bumps must be explicit.
+- **Dotfiles**: substantive configs belong in the standalone **`garretpatten/dotfiles`** repository (cloned to **`~/Projects/dotfiles`**), not here, unless the provisioning scripts own one-off machine behavior. Never vendor dotfiles files into this repository.
 - Fedora ships **firewalld** by default; **`config/security/ufw-rules.sh`** currently stops it when **UFW** is configured—document behavior changes prominently.
 
 ### Checks (from repo root)
@@ -26,7 +26,7 @@ npm run lint
 shellcheck -x src/scripts/**/*.sh scripts/**/*.sh
 ```
 
-**`npm run lint`** runs **Prettier** (**`prettier --check .`**), **`markdownlint-cli2`** over `**/*.md` excluding **`node_modules`** and **`src/dotfiles`**, and **`yamllint`** on **`.github`**, **`.yamllint`**, and **`.markdownlint.yaml`**.
+**`npm run lint`** runs **Prettier** (**`prettier --check .`**), **`markdownlint-cli2`** over `**/*.md` excluding **`node_modules`**, and **`yamllint`** on **`.github`**, **`.yamllint`**, and **`.markdownlint.yaml`**.
 
 Keep YAML within **`.yamllint`** (80-character lines unless an existing waiver applies).
 

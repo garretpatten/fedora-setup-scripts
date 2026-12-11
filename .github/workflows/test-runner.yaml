@@ -123,8 +123,6 @@ jobs:
         # actions/checkout v7.0.1
         # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          submodules: recursive
 
       - name: Install CI prerequisites
         uses: ./.github/actions/fedora-ci-prerequisites
@@ -156,8 +154,6 @@ jobs:
         # actions/checkout v7.0.1
         # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          submodules: recursive
 
       - name: Install CI prerequisites
         uses: ./.github/actions/fedora-ci-prerequisites
@@ -189,8 +185,6 @@ jobs:
         # actions/checkout v7.0.1
         # yamllint disable-line rule:line-length
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          submodules: recursive
 
       - name: Install CI prerequisites
         uses: ./.github/actions/fedora-ci-prerequisites
