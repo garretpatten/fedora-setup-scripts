@@ -1,4 +1,7 @@
 {
+  "engines": {
+    "npm": ">=11.10.0"
+  },
   "scripts": {
     "all": "bash src/scripts/master.sh",
     "install:cli": "bash src/scripts/run-install.sh cli",
